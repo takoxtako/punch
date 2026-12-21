@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #fff; font-family: -apple-system, "PingFang TC", sans-serif; }
+    .wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+    h1 { margin: 0; font-size: 44px; color: #222; }
+    #clock { font-size: 64px; font-weight: 700; color: #06c755; font-variant-numeric: tabular-nums; }
+    #qr { padding: 20px; background: #fff; border-radius: 16px; box-shadow: 0 2px 16px rgba(0,0,0,.12); }
+    .hint { font-size: 26px; color: #555; text-align: center; line-height: 1.5; }
+    #err { color: #d93025; font-size: 22px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1><?= storeName ?>　打卡</h1>
+    <div id="clock">--:--:--</div>
+    <div id="qr"></div>
+    <div class="hint">打開手機「相機」掃描 QR Code<br>上班、下班都掃同一個</div>
+    <div id="err"></div>
+  </div>
+  <script>
+    var STORE = <?!= JSON.stringify(storeId) ?>, KEY = <?!= JSON.stringify(key) ?>;
+    var qr = null, lastUrl = '';
+
+    function tick() {
+      var d = new Date();
+      document.getElementById('clock').textContent =
+        [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return ('0' + n).slice(-2); }).join(':');
+    }
+
+    function refresh() {
+      google.script.run
+        .withSuccessHandler(function (p) {
+          document.getElementById('err').textContent = '';
+          if (p.url === lastUrl) return;
+          lastUrl = p.url;
+          if (!qr) qr = new QRCode(document.getElementById('qr'), { text: p.url, width: 420, height: 420, correctLevel: QRCode.CorrectLevel.M });
+          else { qr.clear(); qr.makeCode(p.url); }
+        })
+        .withFailureHandler(function (e) {
+          document.getElementById('err').textContent = '連線異常：' + e.message + '（會自動重試）';
+        })
+        .getKioskPayload(STORE, KEY);
+    }
+
+    tick(); refresh();
+    setInterval(tick, 1000);
+    setInterval(refresh, 5000);
+    // 每 6 小時整頁重新載入，避免長時間開著出問題
+    setTimeout(function () { window.top.location.reload(); }, 6 * 3600 * 1000);
+  </script>
+</body>
+</html>

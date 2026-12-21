@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>打卡</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { margin: 0; font-family: -apple-system, "PingFang TC", sans-serif; background: #f5f5f5; }
+    .box { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; text-align: center; }
+    .icon { font-size: 96px; line-height: 1; }
+    .msg { font-size: 26px; font-weight: 700; margin-top: 16px; color: #222; }
+    .sub { font-size: 20px; color: #666; margin-top: 8px; }
+    .ok .icon { color: #06c755; } .ng .icon { color: #d93025; }
+  </style>
+</head>
+<body>
+  <div class="box" id="box">
+    <div class="icon">⏳</div>
+    <div class="msg">打卡中…</div>
+  </div>
+  <script>
+    // ▼▼ 部署前請修改這兩行 ▼▼
+    var LIFF_ID = '請填入 LIFF ID';
+    var API_URL = '請填入 Apps Script 網頁應用程式網址（結尾 /exec）';
+    // ▲▲ 部署前請修改這兩行 ▲▲
+
+    function show(ok, msg, sub) {
+      var box = document.getElementById('box');
+      box.className = 'box ' + (ok ? 'ok' : 'ng');
+      box.innerHTML = '<div class="icon">' + (ok ? '✔' : '✖') + '</div>' +
+        '<div class="msg"></div><div class="sub"></div>';
+      box.querySelector('.msg').textContent = msg;
+      box.querySelector('.sub').textContent = sub || '';
+    }
+
+    (async function () {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+
+        var p = new URLSearchParams(location.search);
+        var s = p.get('s'), t = p.get('t');
+        if (!s || !t) { show(false, '請用手機相機掃描店內 iPad 上的 QR Code'); return; }
+
+        var res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ s: s, t: t, idToken: liff.getIDToken() })
+        });
+        var j = await res.json();
+
+        if (j.code === 'AUTH') { liff.logout(); show(false, j.msg, '請重新掃描 iPad 上的 QR Code'); return; }
+        show(j.ok, j.msg, j.ok ? (j.store + '　' + j.time) : '');
+        if (j.ok && liff.isInClient()) setTimeout(function () { liff.closeWindow(); }, 3000);
+      } catch (e) {
+        show(false, '打卡失敗，請重新掃描', e.message);
+      }
+    })();
+  </script>
+</body>
+</html>
